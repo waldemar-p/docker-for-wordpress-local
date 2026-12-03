@@ -6,7 +6,7 @@ set -e
 #   Without arguments it reads the domains from the database: the main one becomes SITE_HOST,
 #   any other X becomes X.localhost. new-domain defaults to SITE_HOST.
 # Afterwards it reports the old domains hard-coded in wp-content/ and offers to replace them
-# there too (default No, REPLACE_FILES=1 to opt in without a terminal).
+# there too (default No, YES=1 without a terminal).
 
 # shellcheck source-path=SCRIPTDIR source=lib.sh
 source "$(dirname "$0")/lib.sh"
@@ -18,8 +18,19 @@ check_wp_complete || exit 1
 P="$WORDPRESS_TABLE_PREFIX"
 REPLACED=()
 
+# PCRE for the domain $1 as a whole name. When the new domain $2 extends it (live.de to live.de.localhost),
+# a lookahead for the suffix keeps a second run from doubling it.
+domain_re() {
+  local re="(?<![a-z0-9-])${1//./\\.}(?![a-z0-9-])"
+  if [[ "$2" == "$1"* ]]; then
+    local suffix="${2#"$1"}"
+    re+="(?!${suffix//./\\.})"
+  fi
+  echo "$re"
+}
+
 replace() {
-  local old="$1" new="$2" old_re suffix
+  local old="$1" new="$2" old_re
   # An empty pattern would match everywhere.
   if [ -z "$old" ]; then
     echo "❌ No old domain found. Does WORDPRESS_TABLE_PREFIX match the database?"
@@ -30,12 +41,7 @@ replace() {
     return 0
   fi
   echo "🔄 Replacing $old with $new ..."
-  old_re="(?<![a-z0-9-])${old//./\\.}(?![a-z0-9-])"
-  # Keeps a second run from doubling the suffix when the new domain extends the old one (live.de to live.de.localhost).
-  if [[ "$new" == "$old"* ]]; then
-    suffix="${new#"$old"}"
-    old_re+="(?!${suffix//./\\.})"
-  fi
+  old_re="$(domain_re "$old" "$new")"
   # --url makes a multisite load through the old domain, which the database still holds.
   local args=(--regex --regex-delimiter='#' --all-tables --report-changed-only --url="$old")
   # Also matches JSON-escaped URLs (http:\/\/).
@@ -80,13 +86,15 @@ update_cert
 for pair in "${REPLACED[@]}"; do
   OLD="${pair%%:*}"
   NEW="${pair#*:}"
-  hits="$(grep -rIlwF "$OLD" wordpress/wp-content 2>/dev/null || true)"
+  RE="$(domain_re "$OLD" "$NEW")"
+  hits="$(grep -rIlP "$RE" wordpress/wp-content 2>/dev/null || true)"
   [ -n "$hits" ] || continue
   echo "⚠️  '$OLD' also appears hard-coded in these files:"
   # shellcheck disable=SC2001  # per-line prefix on multi-line $hits — sed is clearest here
   echo "$hits" | sed 's/^/   • /'
-  if [ "${REPLACE_FILES:-}" = 1 ] || { [ -t 0 ] && confirm "   Replace '$OLD' → '$NEW' in these files too?"; }; then
-    echo "$hits" | xargs -d '\n' sed -i -E "s#(^|[^a-z0-9-])${OLD//./\\.}([^a-z0-9-]|\$)#\1${NEW}\2#g"
+  if confirm "   Replace '$OLD' → '$NEW' in these files too?"; then
+    # shellcheck disable=SC2016  # perl reads $ENV itself
+    echo "$hits" | RE="$RE" NEW="$NEW" xargs -d '\n' perl -pi -e 's/$ENV{RE}/$ENV{NEW}/g'
     echo "   ✅ Replaced in $(echo "$hits" | grep -c .) file(s)."
   else
     echo "   ↩️  Left unchanged (review/replace manually)."

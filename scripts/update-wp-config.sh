@@ -26,12 +26,23 @@ if ! grep -q "require_once.*wp-settings\.php" "$WP_CONFIG"; then
   exit 1
 fi
 
+# $1 as the body of a PHP single-quoted string, escaped for a sed replacement with @ as delimiter.
+php_str() {
+  local v="$1" bs=\\
+  v="${v//"$bs"/"$bs$bs"}"
+  v="${v//"'"/"$bs'"}"
+  v="${v//"$bs"/"$bs$bs"}"
+  v="${v//@/"$bs@"}"
+  v="${v//&/"$bs&"}"
+  printf '%s' "$v"
+}
+
 echo "⚙️  Updating $WP_CONFIG from .env ..."
-sed -i "s@define(\s*['\"]DB_NAME['\"],\s*['\"].*['\"]\s*);@define( 'DB_NAME', '${MYSQL_DATABASE}' );@"         "$WP_CONFIG"
-sed -i "s@define(\s*['\"]DB_USER['\"],\s*['\"].*['\"]\s*);@define( 'DB_USER', '${MYSQL_USER}' );@"             "$WP_CONFIG"
-sed -i "s@define(\s*['\"]DB_PASSWORD['\"],\s*['\"].*['\"]\s*);@define( 'DB_PASSWORD', '${MYSQL_PASSWORD}' );@" "$WP_CONFIG"
-sed -i "s@define(\s*['\"]DB_HOST['\"],\s*['\"].*['\"]\s*);@define( 'DB_HOST', 'db:3306' );@"                   "$WP_CONFIG"
-sed -i "s@^\$table_prefix\s*=\s*['\"].*\s*;@\$table_prefix = '${WORDPRESS_TABLE_PREFIX}';@"                    "$WP_CONFIG"
+sed -i "s@define(\s*['\"]DB_NAME['\"],\s*['\"].*['\"]\s*);@define( 'DB_NAME', '$(php_str "$MYSQL_DATABASE")' );@"         "$WP_CONFIG"
+sed -i "s@define(\s*['\"]DB_USER['\"],\s*['\"].*['\"]\s*);@define( 'DB_USER', '$(php_str "$MYSQL_USER")' );@"             "$WP_CONFIG"
+sed -i "s@define(\s*['\"]DB_PASSWORD['\"],\s*['\"].*['\"]\s*);@define( 'DB_PASSWORD', '$(php_str "$MYSQL_PASSWORD")' );@" "$WP_CONFIG"
+sed -i "s@define(\s*['\"]DB_HOST['\"],\s*['\"].*['\"]\s*);@define( 'DB_HOST', 'db:3306' );@"                               "$WP_CONFIG"
+sed -i "s@^\$table_prefix\s*=\s*['\"].*\s*;@\$table_prefix = '$(php_str "$WORDPRESS_TABLE_PREFIX")';@"                    "$WP_CONFIG"
 
 # Multisite constants: drop old definitions, then write one marked block before wp-settings.php loads.
 BLOCK="// BEGIN docker-local\ndefine( 'WP_ALLOW_MULTISITE', true );"

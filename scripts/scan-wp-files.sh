@@ -3,7 +3,7 @@ set -e
 
 # Scan the WordPress folder and REPORT files/folders that are probably not part of
 # a standard WordPress install (cruft, leftover dumps, editor junk, injected PHP).
-# Usage: ./scripts/scan-wp-files.sh [dir]   (run from the project root; dir defaults to ./wordpress)
+# Usage: ./scripts/scan-wp-files.sh [dir]   (dir defaults to ./wordpress in the project root)
 #
 # Nothing is ever deleted or moved.
 # Layer 0 (FATAL): structural completeness gate — if core is missing/incomplete, report
@@ -11,14 +11,16 @@ set -e
 # Layer 1 (report): filesystem heuristics — unknown root entries + suspicious patterns.
 # Layer 2 (report): `wp core verify-checksums` via wp-cli, when the containers are up.
 # The full output is also written to a report file (WP_SCAN_REPORT, default
-# ./wp-scan-report.txt) via tee.
+# wp-scan-report.txt in the project root) via tee.
 
-WP_DIR="${1:-wordpress}"
+# Absolute, since lib.sh moves to the project root.
+WP_DIR="${1:+$(realpath -m "$1")}"
+WP_DIR="${WP_DIR:-wordpress}"
 
 # Mirror the whole run (incl. the docker checksum output) to a report file and the
 # terminal. Re-exec once through tee; PIPESTATUS propagates the real exit code so a
 # caller (start.sh) still sees a Layer 0 abort.
-REPORT="${WP_SCAN_REPORT:-wp-scan-report.txt}"
+REPORT="$(realpath -m "${WP_SCAN_REPORT:-$(dirname "$0")/../wp-scan-report.txt}")"
 if [ -z "${SCAN_TEEING:-}" ]; then
   SCAN_TEEING=1 "$0" "$@" 2>&1 | tee "$REPORT"
   rc="${PIPESTATUS[0]}"
@@ -26,13 +28,13 @@ if [ -z "${SCAN_TEEING:-}" ]; then
   exit "$rc"
 fi
 
-if [ ! -d "$WP_DIR" ]; then
-  echo "❌ WordPress folder '$WP_DIR' not found. Run 'docker compose up -d' first."
-  exit 1
-fi
-
 # shellcheck source-path=SCRIPTDIR source=lib.sh
 source "$(dirname "$0")/lib.sh"
+
+if [ ! -d "$WP_DIR" ]; then
+  echo "❌ WordPress folder '$WP_DIR' not found."
+  exit 1
+fi
 
 # Load .env (only needed to enable the optional wp-cli layer) — soft guard.
 load_env soft

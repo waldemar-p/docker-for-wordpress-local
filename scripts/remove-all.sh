@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -e
 
-# Remove state for this project: containers, named volumes, the database (./db),
-# and OPTIONALLY the WordPress files (./wordpress — asked separately, kept by
-# default). DESTRUCTIVE. Usage: ./scripts/remove-all.sh [-y]   (project root)
+# Remove state for this project: containers, their volumes, the database (./db), the
+# certificates (./certs) and OPTIONALLY the WordPress files (./wordpress — asked
+# separately, kept by default). DESTRUCTIVE. Usage: ./scripts/remove-all.sh [-y]
 #   -y / --yes : skip all prompts and remove EVERYTHING, including ./wordpress.
 
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -21,15 +21,14 @@ if [ "$ASSUME_YES" -eq 1 ]; then
 else
   # shellcheck disable=SC2016  # $PROJECT_NAME expands; the single quotes are literal output
   echo "⚠️  This will DELETE state for this project${PROJECT_NAME:+ '$PROJECT_NAME'}:"
-  echo "    • containers + named volumes (docker compose down -v)"
+  echo "    • containers + their volumes (docker compose down -v)"
   echo "    • the database directory ./db and the certificates ./certs"
   read -r -p "Type 'yes' to proceed: " ans
   [ "$ans" = "yes" ] || { echo "↩️  Aborted — nothing removed."; exit 1; }
-  read -r -p "Also delete the WordPress files ./wordpress? [y/N] " wpans
-  case "$wpans" in [yY]|[yY][eE][sS]) REMOVE_WP=1 ;; esac
+  confirm "Also delete the WordPress files ./wordpress?" && REMOVE_WP=1
 fi
 
-echo "🛑 Removing containers and named volumes ..."
+echo "🛑 Removing containers and their volumes ..."
 docker compose down -v --remove-orphans
 rm -rf certs
 
@@ -51,12 +50,7 @@ if [ -f "$PORT_RESTORE_FILE" ]; then
   echo
   echo "🔌 These services were stopped earlier to free host ports:"
   grep -v '^#' "$PORT_RESTORE_FILE" | sed 's/^/   • /'
-  run_restore=1
-  if [ "$ASSUME_YES" -ne 1 ]; then
-    read -r -p "Restart them now? [Y/n] " r
-    case "$r" in [nN]|[nN][oO]) run_restore=0 ;; esac
-  fi
-  if [ "$run_restore" -eq 1 ]; then
+  if [ "$ASSUME_YES" -eq 1 ] || confirm "Restart them now?"; then
     bash "$PORT_RESTORE_FILE" && rm -f "$PORT_RESTORE_FILE" \
       && echo "✅ Restarted previously-stopped services."
   else

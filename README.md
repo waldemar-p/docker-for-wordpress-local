@@ -48,7 +48,7 @@ A lone `wp-config-sample.php` checksum mismatch in `scan-wp-files.sh` is expecte
 
 Without arguments, `update-db-domains.sh` reads the domains from the database. The main domain becomes `SITE_HOST`, together with its subdomains (`sub.live.de` becomes `sub.wpproject.localhost`). Every other domain of a multisite gets `.localhost` appended (`client.de.localhost`). `http://` becomes `https://`, also in JSON-escaped URLs. It uses WP-CLI's `search-replace`, which keeps serialized PHP data intact, unlike `sed`. A second run changes nothing. It lists tables without a primary key, since WP-CLI skips them, and updates the certificate.
 
-Afterwards it lists files in `wp-content/` that still contain an old domain and offers to replace it there too (default no, `REPLACE_FILES=1` without a terminal).
+Afterwards it lists files in `wp-content/` that still contain an old domain and offers to replace it there too (default no, `YES=1` without a terminal).
 
 `WORDPRESS_TABLE_PREFIX` must match the imported database exactly, or the script finds no domain.
 

@@ -26,11 +26,11 @@ db_mysql -e "DROP DATABASE IF EXISTS \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYS
 
 echo "⛁  Importing '$FILE' into database '${MYSQL_DATABASE}' ..."
 # --force imports everything it can, so one failing statement does not drop all that follow.
-ERRORS=$(db_mysql --force "$MYSQL_DATABASE" < "$FILE" 2>&1 >/dev/null) || true
-if [ -n "$ERRORS" ]; then
-  echo "⚠️  Import errors:"
+if ERRORS=$(db_mysql --force "$MYSQL_DATABASE" < "$FILE" 2>&1 >/dev/null); then
+  echo "✅ Import complete."
+else
+  echo "⚠️  Import finished with errors:"
   echo "$ERRORS"
 fi
-echo "✅ Import complete."
 
 scripts/update-db-domains.sh

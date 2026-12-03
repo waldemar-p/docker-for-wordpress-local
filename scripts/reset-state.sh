@@ -3,7 +3,7 @@ set -e
 
 # Full reset to a clean slate: remove ALL state (containers, volumes, ./db and
 # ./wordpress) and then start the stack fresh. Thin wrapper over remove-all.sh +
-# start.sh. Usage: ./scripts/reset-state.sh [-y]   (run from the project root)
+# start.sh. Usage: ./scripts/reset-state.sh [-y]
 #   -y / --yes : skip remove-all.sh's confirmation AND start.sh's wizard.
 
 DIR="$(dirname "$0")"

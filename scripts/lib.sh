@@ -56,10 +56,13 @@ require_db_running() {
 
 # PHP-FPM and wp-cli run as the owner of ./wordpress, so they can write the bind mount
 # (uploads, cache, plugins editing wp-config.php). .env's WP_USER wins, as load_env runs later.
-# ponytail: GNU stat (Linux host).
+# GNU stat (Linux host).
 mkdir -p wordpress
 WP_USER="${WP_USER:-$(stat -c '%u:%g' wordpress)}"
 export WP_USER
+if [ "${WP_USER%%:*}" = 0 ]; then
+  echo "⚠️  ./wordpress belongs to root, so PHP and wp-cli would run as root (wp-cli refuses that). Fix: sudo chown -R \"\$USER\" wordpress"
+fi
 
 # The password goes to docker by name, so it stays out of the process list.
 db_mysql() {
