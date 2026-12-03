@@ -1,8 +1,9 @@
 https:// {
-	# Made by start.sh with mkcert.
+	# Made by scripts/start.sh with mkcert.
 	tls /certs/cert.pem /certs/key.pem
 
 	root * /var/www/html
+	encode gzip
 
 	# Subdirectory multisite: /site/wp-admin/ etc. map to the core files.
 	@subsite_admin {

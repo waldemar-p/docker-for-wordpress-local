@@ -1,4 +1,8 @@
+.claude
 .env
 db
+db*.sql
 wordpress
 certs
+.restore-ports.sh
+wp-scan-report.txt

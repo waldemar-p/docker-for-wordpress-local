@@ -2,6 +2,9 @@ services:
   wordpress:
     image: wordpress:php8.2-fpm
     container_name: ${PROJECT_NAME}_wp
+    # Owner of ./wordpress, so PHP can write the bind mount. scripts/lib.sh sets WP_USER;
+    # 33:33 (the image's www-data) only applies to a bare `docker compose up`.
+    user: "${WP_USER:-33:33}"
     depends_on:
       - db
       - caddy
@@ -12,8 +15,11 @@ services:
       WORDPRESS_DB_USER: ${MYSQL_USER}
       WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
       WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_TABLE_PREFIX: ${WORDPRESS_TABLE_PREFIX}
+      WORDPRESS_DEBUG: ${WORDPRESS_DEBUG:-0}
     volumes:
       - ./wordpress:/var/www/html
+      - ./php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
     restart: unless-stopped
 
   caddy:
@@ -30,14 +36,12 @@ services:
       - ./certs:/certs:ro
     restart: unless-stopped
 
+  # One-off wp-cli runner, kept out of `docker compose up` by the "cli" profile.
+  # Invoke with: docker compose run --rm wpcli wp <command>
   wpcli:
     image: wordpress:cli-php8.2
-    profiles: [tools]
-    # The image's entrypoint passes a command to wp only if "wp help <command>" succeeds,
-    # so a WordPress load error turns into "cron: not found".
-    entrypoint: [wp]
-    # www-data of the fpm image, so files keep their owner.
-    user: "33:33"
+    profiles: ["cli"]
+    user: "${WP_USER:-33:33}"
     depends_on:
       - db
       - caddy
