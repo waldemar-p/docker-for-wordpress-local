@@ -109,19 +109,19 @@ if [ -d "$WP_DIR/wp-content/uploads" ]; then
     < <(find "$WP_DIR/wp-content/uploads" -type f -name '*.php')
 fi
 
-# Archives / DB dumps / swap files anywhere.
-report_find "⚠️  Archives / database dumps / swap files:" < <(find "$WP_DIR" -type f \( \
+# Archives / DB dumps / swap files anywhere. node_modules (theme builds) is skipped: its packed files are expected.
+report_find "⚠️  Archives / database dumps / swap files:" < <(find "$WP_DIR" -type d -name node_modules -prune -o -type f \( \
   -name '*.zip' -o -name '*.tar' -o -name '*.tar.gz' -o -name '*.tgz' \
   -o -name '*.gz' -o -name '*.rar' -o -name '*.7z' -o -name '*.sql' \
   -o -name '*.bak' -o -name '*.old' -o -name '*.orig' -o -name '*.save' \
   -o -name '*.swp' -o -name '*.swo' \
-  \))
+  \) -print)
 
 # Editor / OS / VCS junk.
-report_find "⚠️  Editor / OS / VCS junk:" < <(find "$WP_DIR" \( \
+report_find "⚠️  Editor / OS / VCS junk:" < <(find "$WP_DIR" -type d -name node_modules -prune -o \( \
   -type f \( -name '.DS_Store' -o -name 'Thumbs.db' -o -name '*~' \) \
   -o -type d \( -name '.git' -o -name '.svn' \) \
-  \))
+  \) -print)
 
 # --- Layer 2: wp-cli checksums (optional) --------------------------------------
 echo ""
